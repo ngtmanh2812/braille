@@ -1,0 +1,13 @@
+baseline:
+  epochs: 8
+  batch_size: 256
+  seed: 42
+  threads: 4
+  learning_rate: 0.001
+personalized:
+  epochs: 3
+  batch_size: 256
+  seed: 43
+  threads: 4
+  learning_rate: 0.0002
+  repeats: 0

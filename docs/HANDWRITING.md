@@ -27,13 +27,13 @@ Chạy từ thư mục dự án trong PowerShell, sau khi đã có `.venv` và t
 ```powershell
 .\.venv\Scripts\python.exe -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
 .\.venv\Scripts\python.exe -m pip install -r requirements-handwriting.txt
-.\.venv\Scripts\python.exe scripts\download_handwriting_model.py
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m scripts.download_trocr
+.\.venv\Scripts\python.exe -m streamlit run apps/streamlit_app.py
 ```
 
 Cần Internet để cài thư viện và tải mô hình lần đầu. Gói PyTorch CPU trên môi trường Windows đã dùng có kích thước tải khoảng 619 MB; mô hình và tokenizer khoảng 247 MB. Chúng được cài/lưu cho dự án, không cần GPU hoặc dịch vụ OCR trả phí. Nếu mất mạng khi tải mô hình, chạy lại lệnh tải để tiếp tục.
 
-Mô hình lưu tại `models/trocr-small-handwritten/`. Script cố định revision `b4648cfa171985a6745f37ddd637e98c0da958ac` và ghi `provenance.json`. Sau khi cài xong, OCR nạp tệp cục bộ với `local_files_only=True`; ảnh người dùng không được gửi đến dịch vụ suy luận bên ngoài.
+Mô hình lưu tại `models/trocr/`. Script cố định revision `b4648cfa171985a6745f37ddd637e98c0da958ac` và ghi `provenance.json`. Sau khi cài xong, OCR nạp tệp cục bộ với `local_files_only=True`; ảnh người dùng không được gửi đến dịch vụ suy luận bên ngoài.
 
 Các thư viện OCR là tùy chọn: mở ứng dụng hoặc chạy hai tab Braille cũ không tự tải mô hình, không nạp Torch. Nếu thiếu tệp, tab chữ viết tay hiển thị hướng dẫn cài đặt.
 
@@ -49,7 +49,7 @@ Các thư viện OCR là tùy chọn: mở ứng dụng hoặc chạy hai tab Br
 
 Nếu kết quả đọc sai, nhấn **Đọc kỹ / xem gợi ý**. Ứng dụng thử beam search trên ảnh gốc và hai biến thể cắt lề/làm dày nét nhẹ, rồi hiển thị các cách đọc khác nhau. Chọn ở **Các cách đọc gợi ý**, nhấn **Dùng cách đọc này**, kiểm tra lại ô văn bản rồi xác nhận tạo Braille. Nếu không có cách đúng, sửa trực tiếp trong ô văn bản. Các gợi ý chưa phải đáp án chắc chắn hoặc xác suất chính xác; đây không phải thao tác huấn luyện mô hình.
 
-Đổi ảnh hoặc vùng cắt sẽ xóa kết quả OCR cũ. Sửa văn bản sẽ xóa kết quả Braille cũ để tránh tải nhầm dữ liệu. Có thể dùng ảnh mẫu `anh_test/chu_viet_tay/iam_demo.jpeg` nếu tệp này đã được tải trong phiên triển khai.
+Đổi ảnh hoặc vùng cắt sẽ xóa kết quả OCR cũ. Sửa văn bản sẽ xóa kết quả Braille cũ để tránh tải nhầm dữ liệu. Có thể dùng ảnh mẫu `data/raw/iam_samples/iam_demo.jpeg` nếu tệp này đã được tải trong phiên triển khai.
 
 ### Bảng viết trực tiếp
 
@@ -61,16 +61,16 @@ Nếu nét chạm sát viền, giao diện cảnh báo có nguy cơ bị cắt. 
 
 Nét vẽ được giữ trong phiên hiện tại khi ứng dụng cập nhật. Khi chuyển chế độ rồi quay lại, ảnh bảng vẽ được khôi phục; các nét trước lúc khôi phục được coi là một nhóm để hoàn tác (nút **Hoàn tác phần đã khôi phục**). Tải PNG nếu cần lưu lâu dài; tải lại toàn bộ trang hoặc đóng phiên có thể làm mất nét vẽ chưa lưu.
 
-Component được lưu cùng mã nguồn trong `components/handwriting_canvas/index.html`, dùng HTML Canvas và giao tiếp hai chiều với Streamlit. Không cần thêm npm, CDN hoặc thư viện vẽ mới. Python kiểm tra định dạng, kích thước và dung lượng PNG trước khi chuyển vào luồng OCR cục bộ.
+Component được lưu cùng mã nguồn trong `apps/components/handwriting_canvas/index.html`, dùng HTML Canvas và giao tiếp hai chiều với Streamlit. Không cần thêm npm, CDN hoặc thư viện vẽ mới. Python kiểm tra định dạng, kích thước và dung lượng PNG trước khi chuyển vào luồng OCR cục bộ.
 
 PNG có dấu cách được tạo đúng vị trí ô trống. Nhánh nhận diện ảnh Braille cũ chưa giải mã khoảng trắng, nên không dùng việc đọc lại PNG nhiều từ bằng nhánh cũ làm bằng chứng rằng nó hỗ trợ khoảng trắng.
 
 ## API
 
 ```python
-from handwriting import recognize_handwriting
-from latin_line import encode_latin_line
-from braille_renderer import render_braille_line
+from braille.handwriting.trocr import recognize_handwriting
+from braille.translation.latin_line import encode_latin_line
+from braille.translation.renderer import render_braille_line
 
 result = recognize_handwriting("anh_viet_tay.png")
 print(result.text)  # Giữ nguyên kết quả OCR để kiểm tra trước.
@@ -89,9 +89,9 @@ image, centers = render_braille_line(confirmed)
 
 Toàn bộ **138 test vượt qua** sau tích hợp bảng vẽ, gồm kiểm tra ảnh PNG/metadata từ component, khôi phục ảnh, cắt lề giữ khoảng cách từ, bảng trắng, và giao diện với OCR giả lập: không tự OCR, vô hiệu hóa kết quả khi đổi nét/xóa/chuyển chế độ. Các test cũ về Braille, dấu câu và upload tiếp tục vượt qua. Đây là kiểm thử chức năng, không phải accuracy của mô hình.
 
-Đã thử bằng trình duyệt thật: vẽ ba nét thành chữ `A`, mô hình TrOCR trả `A`, sau xác nhận ứng dụng tạo `a`/`⠁`. Hoàn tác và xóa bảng được quan sát hoạt động; xóa bảng xóa kết quả cũ. Đây là smoke test tương tác, chưa đánh giá được nhiều kiểu chữ viết bằng chuột. Ảnh chụp giao diện thử nghiệm nằm trong `outputs/drawing_canvas_review/browser-proof.png`.
+Đã thử bằng trình duyệt thật: vẽ ba nét thành chữ `A`, mô hình TrOCR trả `A`, sau xác nhận ứng dụng tạo `a`/`⠁`. Hoàn tác và xóa bảng được quan sát hoạt động; xóa bảng xóa kết quả cũ. Đây là smoke test tương tác, chưa đánh giá được nhiều kiểu chữ viết bằng chuột. Ảnh chụp giao diện thử nghiệm nằm trong `outputs/experiments/drawing_canvas_review/browser-proof.png`.
 
-Ngày 11/11/2026 đã chạy mô hình thật trên ảnh IAM crop một từ từ bộ fixture của Hugging Face: kết quả đọc được **`industry`**, chuyển thành **`⠊⠝⠙⠥⠎⠞⠗⠽`**. Thời gian suy luận ghi nhận khoảng **716 ms**, không gồm nạp mô hình. Dữ liệu thực tế của lần chạy được lưu trong `outputs/handwriting_smoke_2026-11-11/result.json`.
+Ngày 11/11/2026 đã chạy mô hình thật trên ảnh IAM crop một từ từ bộ fixture của Hugging Face: kết quả đọc được **`industry`**, chuyển thành **`⠊⠝⠙⠥⠎⠞⠗⠽`**. Thời gian suy luận ghi nhận khoảng **716 ms**, không gồm nạp mô hình. Dữ liệu thực tế của lần chạy được lưu trong `outputs/experiments/handwriting_smoke_2026-11-11/result.json`.
 
 Đây là **smoke test một ảnh**, không phải độ chính xác trên tập test hay kết quả nhận diện mọi chữ viết tay. Mô hình được công bố cho ảnh một dòng, nhưng phiên triển khai chưa kiểm chứng trên bộ ảnh dòng chữ của nhóm. URL ảnh dòng ví dụ của IAM không tải được trong lần thử này. Cần thu thập ảnh viết tay thực tế có nhãn, gồm nhiều người viết, rồi tính CER/word error rate trên tập chưa dùng điều chỉnh trước khi báo cáo accuracy.
 
@@ -101,7 +101,7 @@ Các hạn chế: chữ viết khó đọc, nét dính, ảnh mờ/bóng, xoay n
 
 Người dùng xác nhận ảnh bảng vẽ là `manh`, trong khi OCR ban đầu trả chuỗi khác. Đã thử trên phần nét vẽ cắt từ screenshot (không phải PNG gốc), không huấn luyện lại weights hoặc ép mô hình sinh từ đó. Chế độ đọc kỹ mới trả `manh` trong danh sách gợi ý, cùng các phương án sai khác; chưa bảo đảm tự chọn đúng phương án đầu tiên. Người dùng chọn hoặc sửa rồi mới tạo Braille. Ca này là dữ liệu phát triển đã được quan sát, không phải tập test độc lập.
 
-Các phép thử và kết quả thô nằm trong `outputs/ocr_manh_review/`. Mẫu IAM đối chứng cũ vẫn đọc được `industry`. Cần nhiều từ/người viết khác để đánh giá mức cải thiện chung.
+Các phép thử và kết quả thô nằm trong `outputs/experiments/ocr_manh_review/`. Mẫu IAM đối chứng cũ vẫn đọc được `industry`. Cần nhiều từ/người viết khác để đánh giá mức cải thiện chung.
 
 ## Nguồn mô hình và ảnh mẫu
 
@@ -110,5 +110,5 @@ Các phép thử và kết quả thô nằm trong `outputs/ocr_manh_review/`. M�
 - [Microsoft TrOCR Small Handwritten — model card](https://huggingface.co/microsoft/trocr-small-handwritten): mô hình đã fine-tune trên IAM, phục vụ OCR ảnh một dòng.
 - [Tài liệu TrOCR của Transformers 4.57.1](https://huggingface.co/docs/transformers/v4.57.1/model_doc/trocr): API `TrOCRProcessor` và `VisionEncoderDecoderModel`.
 - [TrOCR paper](https://arxiv.org/abs/2109.10282): Li và cộng sự.
-- [Hugging Face OCR fixtures](https://huggingface.co/datasets/hf-internal-testing/fixtures_ocr): nguồn ảnh IAM mẫu; nguồn và revision cụ thể nằm trong `anh_test/chu_viet_tay/source.json`.
+- [Hugging Face OCR fixtures](https://huggingface.co/datasets/hf-internal-testing/fixtures_ocr): nguồn ảnh IAM mẫu; nguồn và revision cụ thể nằm trong `data/raw/iam_samples/source.json`.
 - [IAM Handwriting Database](https://fki.tic.heia-fr.ch/databases/iam-handwriting-database): nguồn dữ liệu được nhà phát hành mô hình sử dụng. Một ảnh fixture không có nghĩa nhóm đã tải hay huấn luyện trên toàn bộ IAM.

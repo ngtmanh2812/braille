@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "braille-project"
+version = "0.1.0"
+description = "Braille recognition, translation, and handwriting recognition"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.24",
+    "opencv-python>=4.8",
+    "matplotlib>=3.7",
+    "streamlit>=1.30",
+    "PyYAML>=6",
+    "requests>=2.31",
+]
+
+[project.optional-dependencies]
+test = ["pytest>=7.4"]
+handwriting = [
+    "torch==2.8.0",
+    "transformers==4.57.1",
+    "huggingface_hub>=0.23",
+    "sentencepiece>=0.2,<0.3",
+    "Pillow>=10",
+]
+
+[project.scripts]
+braille = "braille.cli:main"
+braille-benchmark = "evaluation.benchmark:main"
+
+[tool.setuptools]
+packages = [
+    "braille", "braille.recognition", "braille.translation", "braille.handwriting",
+    "apps", "apps.views", "apps.components", "training", "evaluation", "scripts",
+]
+
+[tool.setuptools.package-dir]
+braille = "src/braille"
+
+[tool.setuptools.package-data]
+"apps.components" = ["handwriting_canvas/index.html"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

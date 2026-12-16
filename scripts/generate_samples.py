@@ -9,28 +9,27 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import sys
 from pathlib import Path
 
 import cv2
 import numpy as np
 
-# Allow `python scripts/generate_samples.py` from any working directory.
-ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-from braille_renderer import render_braille
+from braille.config import DATA_DIR
+from braille.translation.renderer import render_braille
 
 
-DEFAULT_TEXTS = ["abc", "hello", "world", "braille", "python", "vision", "sample", "dots",
-                 "matrix", "recognize", "pattern", "computer", "student", "project", "letter",
-                 "simple", "camera", "image", "science", "linear"]
+DEFAULT_TEXTS = [
+    "quartz", "abc", "hello", "world", "braille",
+    "sphinx", "python", "vision", "sample", "dots",
+    "jackdaws", "matrix", "recognize", "pattern", "computer",
+    "fable", "student", "project", "quickly", "fox",
+    "movingly", "jumps", "lazy", "wizard", "bright",
+]
 
 
 def render_text(text: str, *, dot_spacing: int = 18, radius: int = 6,
                 margin: int = 24, angle: float = 0, brightness: int = 0,
-                noise_std: float = 0, seed: int = 0) -> tuple[np.ndarray, list[tuple[float, float]]]:
+                noise_std: float = 0, gradient: float = 0, seed: int = 0) -> tuple[np.ndarray, list[tuple[float, float]]]:
     """Render lowercase letters as filled black dots, with optional image variation."""
     text = text.lower()
     image, centers = render_braille(text, dot_spacing=dot_spacing, radius=radius, margin=margin)
@@ -42,6 +41,11 @@ def render_text(text: str, *, dot_spacing: int = 18, radius: int = 6,
                                borderMode=cv2.BORDER_CONSTANT, borderValue=255)
         mapped = cv2.transform(np.asarray(centers, dtype=np.float32).reshape(1, -1, 2), matrix)[0]
         centers = [(float(x), float(y)) for x, y in mapped]
+    if gradient:
+        ramp = np.linspace(-abs(gradient), abs(gradient), width, dtype=np.float32)[None, :]
+        if gradient < 0:
+            ramp = ramp[:, ::-1]
+        image = np.clip(image.astype(np.float32) + ramp, 0, 255).astype(np.uint8)
     if brightness:
         image = np.clip(image.astype(np.int16) + int(brightness), 0, 255).astype(np.uint8)
     if noise_std > 0:
@@ -67,8 +71,10 @@ def generate_dataset(output_dir: Path, texts: list[str] | None = None,
             angle = float(rng.uniform(-1.5, 1.5)) if variant else 0.0
             brightness = int(rng.integers(-18, 19)) if variant else 0
             noise_std = float(rng.choice([0, 2, 5, 8])) if variant else 0.0
+            gradient = float(rng.choice([-25.0, 0.0, 25.0])) if variant else 0.0
             image, centers = render_text(text, angle=angle, brightness=brightness,
-                                         noise_std=noise_std, seed=seed + group_index * 100 + variant)
+                                         noise_std=noise_std, gradient=gradient,
+                                         seed=seed + group_index * 100 + variant)
             filename = f"{group_index:03d}_{text}_{variant:02d}.png"
             folder = output_dir / split
             folder.mkdir(parents=True, exist_ok=True)
@@ -89,7 +95,7 @@ def generate_dataset(output_dir: Path, texts: list[str] | None = None,
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=Path("data/synthetic"))
+    parser.add_argument("--output", type=Path, default=DATA_DIR / "synthetic" / "generated")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--variations", type=int, default=4)
     parser.add_argument("--texts", nargs="*", default=None)

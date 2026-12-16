@@ -1,0 +1,6 @@
+preprocessing:
+  threshold_method: otsu
+  threshold_value: 127
+  denoise: true
+dot_detection: {}
+grid: {}

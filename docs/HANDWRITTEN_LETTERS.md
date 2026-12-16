@@ -16,7 +16,7 @@ CNN ký tự không tách chữ trong từ viết nối nét. Đưa cả từ `m
 Khởi động lại ứng dụng để nạp phiên bản mã/mô hình mới:
 
 ```powershell
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m streamlit run apps/streamlit_app.py
 ```
 
 1. Chọn **Chữ viết tay → Braille**.
@@ -25,11 +25,11 @@ Khởi động lại ứng dụng để nạp phiên bản mã/mô hình mới:
 4. Nhấn **Nhận diện chữ viết tay**. Xem kết quả và ba chữ gợi ý; đây không phải xác suất nhận diện đúng.
 5. Kiểm tra/sửa chữ rồi xác nhận chuyển sang Braille. Ví dụ `h` → `⠓`.
 
-Ứng dụng ưu tiên mô hình học bổ sung đã hoàn tất ở `models/handwriting_letters_personal/`. Mô hình EMNIST ban đầu được giữ riêng tại `models/handwriting_letters/`. Nếu bản học bổ sung không được chọn tốt hơn bằng validation, ứng dụng tiếp tục dùng baseline.
+Ứng dụng ưu tiên mô hình học bổ sung đã hoàn tất ở `models/cnn/personalized.pt`. Mô hình EMNIST ban đầu được giữ riêng tại `models/cnn/baseline.pt`. Nếu bản học bổ sung không được chọn tốt hơn bằng validation, ứng dụng tiếp tục dùng baseline.
 
 ## Dữ liệu và thuật toán
 
-Dùng [EMNIST Letters của NIST](https://www.nist.gov/itl/products-and-services/emnist-dataset): 26 lớp, gộp dạng viết hoa và viết thường. Bốn tệp IDX được tải riêng từ [mirror Royc30ne trên Hugging Face](https://huggingface.co/datasets/Royc30ne/emnist-letters), cố định revision và kiểm tra SHA256. `data/handwriting/emnist_letters/provenance.json` ghi rõ đây là mirror bên thứ ba, nguồn gốc, URL và hash; không gán việc tải này thành tải trực tiếp từ NIST.
+Dùng [EMNIST Letters của NIST](https://www.nist.gov/itl/products-and-services/emnist-dataset): 26 lớp, gộp dạng viết hoa và viết thường. Bốn tệp IDX được tải riêng từ [mirror Royc30ne trên Hugging Face](https://huggingface.co/datasets/Royc30ne/emnist-letters), cố định revision và kiểm tra SHA256. `data/raw/emnist_letters/provenance.json` ghi rõ đây là mirror bên thứ ba, nguồn gốc, URL và hash; không gán việc tải này thành tải trực tiếp từ NIST.
 
 - Official train: 124.800 ảnh; tách theo lớp, seed 42 thành **112.320 train + 12.480 validation**.
 - Official test: **20.800 ảnh**, dùng sau khi chọn checkpoint bằng validation.
@@ -60,11 +60,11 @@ Nếu đã cài nhánh TrOCR thì Torch đã có sẵn. Nếu chưa, cài PyTorc
 
 ```powershell
 .\.venv\Scripts\python.exe -m pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe scripts\download_emnist_letters.py
-.\.venv\Scripts\python.exe scripts\train_handwriting_letters.py --batch-size 256 --epochs 8
+.\.venv\Scripts\python.exe -m scripts.download_emnist
+.\.venv\Scripts\python.exe -m training.train_cnn --batch-size 256 --epochs 8
 ```
 
-Thời gian phụ thuộc CPU. Script lưu `model.pt` dạng state_dict, metadata, hash weights, lịch sử epoch và split indices. Checkpoint được chọn bằng accuracy validation rồi loss khi hòa; test chỉ được đánh giá sau lựa chọn. Không chọn tham số bằng kết quả test.
+Thời gian phụ thuộc CPU. Script lưu `models/cnn/baseline.pt` dạng state_dict, metadata, hash weights, lịch sử epoch và split indices. Checkpoint được chọn bằng accuracy validation rồi loss khi hòa; test chỉ được đánh giá sau lựa chọn. Không chọn tham số bằng kết quả test.
 
 ## Bổ sung kiểu chữ của bạn
 
@@ -75,11 +75,11 @@ Thời gian phụ thuộc CPU. Script lưu `model.pt` dạng state_dict, metadat
 5. Dừng ứng dụng, chạy học bổ sung rồi khởi động lại:
 
 ```powershell
-.\.venv\Scripts\python.exe scripts\adapt_handwriting_letters.py --epochs 3 --batch-size 256
-.\.venv\Scripts\python.exe -m streamlit run app.py
+.\.venv\Scripts\python.exe -m training.adapt_cnn --epochs 3 --batch-size 256
+.\.venv\Scripts\python.exe -m streamlit run apps/streamlit_app.py
 ```
 
-Nhấn lưu chỉ tạo ảnh và một dòng `path,label` trong `data/handwriting/user_samples/train_manifest.csv`; không tự sửa weights hoặc bắt đầu học trong trình duyệt. Ảnh trùng được kiểm tra, nhãn xung đột được báo lỗi thay vì ghi đè. Dữ liệu lưu cục bộ.
+Nhấn lưu chỉ tạo ảnh và một dòng `path,label` trong `data/personal/train_manifest.csv`; không tự sửa weights hoặc bắt đầu học trong trình duyệt. Ảnh trùng được kiểm tra, nhãn xung đột được báo lỗi thay vì ghi đè. Dữ liệu lưu cục bộ.
 
 Script học bổ sung bắt đầu từ baseline và kết hợp lại dữ liệu EMNIST train với các mẫu đã xác nhận. Mặc định số lần lấy mỗi mẫu cá nhân được chọn tự động, tối đa 480 lần/mẫu và không quá 4.000 lượt cá nhân tổng cộng. Các lượt lặp/augmentation vẫn thuộc training, không được tính là các ảnh test độc lập.
 
@@ -87,12 +87,12 @@ Lần triển khai đã dùng **một ảnh `h`, 480 lượt lấy mẫu**, cùn
 
 ## Tệp để báo cáo môn AI
 
-- `outputs/handwriting_letters_training/metrics.json`, `history.csv`, `per_class.csv`, `confusion.csv`, `split_indices.npz`: kết quả baseline.
-- `outputs/handwriting_letters_training/learning_curve.png`: đường học train/validation. Train có augmentation/Dropout nên không so trực tiếp như cùng điều kiện với validation.
-- `outputs/handwriting_letters_personal/metrics.json`, `history.csv`, `per_class.csv`, `confusion.png`: kết quả học bổ sung.
-- `outputs/handwriting_letters_personal/enrolled_h_check.json`: chạy CNN thật trên mẫu đã học.
-- `outputs/handwriting_letters_personal/ui_h_check.json`: giao diện dùng CNN thật, nhận `h` và tạo `⠓`.
-- `models/handwriting_letters*/metadata.json`: cấu hình, nguồn dữ liệu và hash của model đã lưu.
+- `outputs/experiments/handwriting_letters_training/metrics.json`, `history.csv`, `per_class.csv`, `confusion.csv`, `split_indices.npz`: kết quả baseline.
+- `outputs/experiments/handwriting_letters_training/learning_curve.png`: đường học train/validation. Train có augmentation/Dropout nên không so trực tiếp như cùng điều kiện với validation.
+- `outputs/experiments/handwriting_letters_personal/metrics.json`, `history.csv`, `per_class.csv`, `confusion.png`: kết quả học bổ sung.
+- `outputs/experiments/handwriting_letters_personal/enrolled_h_check.json`: chạy CNN thật trên mẫu đã học.
+- `outputs/experiments/handwriting_letters_personal/ui_h_check.json`: giao diện dùng CNN thật, nhận `h` và tạo `⠓`.
+- `models/cnn/metadata.json`: cấu hình, nguồn dữ liệu và hash của model đã lưu.
 
 Các test dùng CNN giả trên UI chỉ xác minh luồng chương trình. Accuracy 92,67% được lấy từ đánh giá mô hình thật trên official test, không suy ra từ số pytest vượt qua. Dù đã học thêm mẫu, vẫn cần người dùng kiểm tra ký tự trước khi tạo Braille.
 
