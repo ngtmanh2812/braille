@@ -6,6 +6,9 @@ venv/
 build/
 dist/
 /data/raw/emnist_letters/
+/data/raw/angelina/
+/data/raw/dsbi/
+/data/raw/iam_samples/eval_batch/
 /data/personal/*
 !/data/personal/.gitkeep
 /data/synthetic/generated/
