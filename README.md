@@ -73,7 +73,7 @@ Huấn luyện CNN từ đầu sau khi cài PyTorch CPU theo [hướng dẫn CNN
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-Lệnh đầu sinh ảnh vào `data/synthetic/generated/`. Lệnh đánh giá trên dùng bộ mẫu đi kèm. Thay đường dẫn nhãn bằng `data/synthetic/generated/labels.csv` để đánh giá bộ vừa sinh (cả hai bộ đều đạt **CER = 0,0000** trên 4 cấu hình). CSV và biểu đồ CER nằm trong `outputs/experiments/braille/`. Lần kiểm thử gần nhất ghi nhận **182 test vượt qua**.
+Lệnh đầu sinh ảnh vào `data/synthetic/generated/` (150 ảnh, 6 mức biến thể đa dạng cho đủ 26 chữ cái). Lệnh đánh giá trên dùng bộ mẫu đi kèm (`CER = 0,0000`); thay đường dẫn nhãn bằng `data/synthetic/generated/labels.csv` để xem so sánh phân tách giữa `global` (`0,1970`), `adaptive` (`0,1515`) và `otsu` (`0,0556–0,0606`). CSV và biểu đồ CER nằm trong `outputs/experiments/braille/`. Lần kiểm thử gần nhất ghi nhận **182 test vượt qua**.
 
 ## Cấu trúc dự án
 

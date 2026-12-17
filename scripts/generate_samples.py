@@ -29,7 +29,8 @@ DEFAULT_TEXTS = [
 
 def render_text(text: str, *, dot_spacing: int = 18, radius: int = 6,
                 margin: int = 24, angle: float = 0, brightness: int = 0,
-                noise_std: float = 0, gradient: float = 0, seed: int = 0) -> tuple[np.ndarray, list[tuple[float, float]]]:
+                contrast: float = 1.0, noise_std: float = 0, gradient: float = 0,
+                seed: int = 0) -> tuple[np.ndarray, list[tuple[float, float]]]:
     """Render lowercase letters as filled black dots, with optional image variation."""
     text = text.lower()
     image, centers = render_braille(text, dot_spacing=dot_spacing, radius=radius, margin=margin)
@@ -41,22 +42,25 @@ def render_text(text: str, *, dot_spacing: int = 18, radius: int = 6,
                                borderMode=cv2.BORDER_CONSTANT, borderValue=255)
         mapped = cv2.transform(np.asarray(centers, dtype=np.float32).reshape(1, -1, 2), matrix)[0]
         centers = [(float(x), float(y)) for x, y in mapped]
+    working = image.astype(np.float32)
+    if contrast != 1.0:
+        working = 255.0 - (255.0 - working) * float(contrast)
     if gradient:
         ramp = np.linspace(-abs(gradient), abs(gradient), width, dtype=np.float32)[None, :]
         if gradient < 0:
             ramp = ramp[:, ::-1]
-        image = np.clip(image.astype(np.float32) + ramp, 0, 255).astype(np.uint8)
+        working = working + ramp
     if brightness:
-        image = np.clip(image.astype(np.int16) + int(brightness), 0, 255).astype(np.uint8)
+        working = working + float(brightness)
     if noise_std > 0:
         rng = np.random.default_rng(seed)
-        noise = rng.normal(0, noise_std, image.shape)
-        image = np.clip(image.astype(np.float32) + noise, 0, 255).astype(np.uint8)
+        working = working + rng.normal(0, noise_std, image.shape)
+    image = np.clip(working, 0, 255).astype(np.uint8)
     return image, centers
 
 
 def generate_dataset(output_dir: Path, texts: list[str] | None = None,
-                     seed: int = 42, variations_per_text: int = 4) -> Path:
+                     seed: int = 42, variations_per_text: int = 6) -> Path:
     """Create grouped development/test data and a CSV manifest without group leakage."""
     texts = texts or DEFAULT_TEXTS
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -68,13 +72,45 @@ def generate_dataset(output_dir: Path, texts: list[str] | None = None,
     for group_index, text in enumerate(texts):
         split = "test" if text in test_ids else "development"
         for variant in range(variations_per_text):
-            angle = float(rng.uniform(-1.5, 1.5)) if variant else 0.0
-            brightness = int(rng.integers(-18, 19)) if variant else 0
-            noise_std = float(rng.choice([0, 2, 5, 8])) if variant else 0.0
-            gradient = float(rng.choice([-25.0, 0.0, 25.0])) if variant else 0.0
-            image, centers = render_text(text, angle=angle, brightness=brightness,
-                                         noise_std=noise_std, gradient=gradient,
-                                         seed=seed + group_index * 100 + variant)
+            dot_spacing, radius, margin = 18, 6, 24
+            angle = 0.0
+            brightness = 0
+            contrast = 1.0
+            noise_std = 0.0
+            gradient = 0.0
+            if variant == 1:
+                # Dark / under-exposed scan: breaks fixed global=127.
+                angle = float(rng.uniform(-1.5, 1.5))
+                brightness = int(rng.integers(-125, -100))
+                noise_std = 3.0
+            elif variant == 2:
+                # Strong uneven shadow gradient: breaks global and Otsu, tests adaptive.
+                angle = float(rng.uniform(-1.5, 1.5))
+                brightness = -45
+                gradient = float(rng.choice([-95.0, 95.0]))
+                noise_std = 2.0
+            elif variant == 3:
+                # Faint / low-contrast print: dots stay above global=127.
+                angle = float(rng.uniform(-1.5, 1.5))
+                contrast = float(rng.uniform(0.32, 0.42))
+                noise_std = 2.0
+            elif variant == 4:
+                # Heavy sensor noise + skew: tests Gaussian denoising.
+                angle = float(rng.uniform(-2.5, 2.5))
+                brightness = int(rng.integers(-15, 16))
+                noise_std = float(rng.choice([26.0, 32.0]))
+            elif variant >= 5:
+                # Multi-scale geometry + mild shadow.
+                dot_spacing, radius, margin = (12, 4, 18) if group_index % 2 == 0 else (26, 8, 32)
+                angle = float(rng.uniform(-2.0, 2.0))
+                gradient = float(rng.choice([-35.0, 35.0]))
+                noise_std = 5.0
+            image, centers = render_text(
+                text, dot_spacing=dot_spacing, radius=radius, margin=margin,
+                angle=angle, brightness=brightness, contrast=contrast,
+                noise_std=noise_std, gradient=gradient,
+                seed=seed + group_index * 100 + variant,
+            )
             filename = f"{group_index:03d}_{text}_{variant:02d}.png"
             folder = output_dir / split
             folder.mkdir(parents=True, exist_ok=True)
@@ -97,7 +133,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, default=DATA_DIR / "synthetic" / "generated")
     parser.add_argument("--seed", type=int, default=42)
-    parser.add_argument("--variations", type=int, default=4)
+    parser.add_argument("--variations", type=int, default=6)
     parser.add_argument("--texts", nargs="*", default=None)
     args = parser.parse_args()
     manifest = generate_dataset(args.output, args.texts, args.seed, args.variations)

@@ -12,10 +12,10 @@ Dùng bộ ảnh mẫu sẵn có hoặc bộ ảnh 26 chữ cái mới sinh đ�
 
 Benchmark so sánh `global`, `adaptive`, `otsu` (không khử nhiễu) và `otsu` (có Gaussian blur). CSV chi tiết, CSV tổng hợp và biểu đồ CER nằm mặc định trong `outputs/experiments/braille/`.
 
-| Bộ dữ liệu Braille | Quy mô | CER (4 cấu hình) | Cell Accuracy | Ghi chú |
+| Bộ dữ liệu Braille | Quy mô | CER | Cell Accuracy | Ghi chú |
 | --- | --- | --- | --- | --- |
-| Tổng hợp cũ (`data/synthetic/labels.csv`) | 64 dev / 16 test | **0,0000** | **100%** | Chưa phủ đủ 26 chữ |
-| Tổng hợp mới (`data/synthetic/generated/labels.csv`) | 80 dev / 20 test | **0,0000** | **100%** | Phủ đủ `a–z`, thêm gradient sáng ±25 |
+| Tổng hợp cũ (`data/synthetic/labels.csv`) | 64 dev / 16 test | **0,0000** (4 cấu hình) | **100%** | Biến thể nhẹ, chưa phủ đủ 26 chữ |
+| Tổng hợp mới đa dạng (`data/synthetic/generated/labels.csv`, `test`) | 120 dev / 30 test | `global`: **0,1970** · `adaptive`: **0,1515** · `otsu`: **0,0556–0,0606** | 80,30% – 87,37% | Phủ đủ `a–z`, gồm thiếu sáng, bóng lệch ±95, tương phản thấp, nhiễu nặng & đa scale |
 | DSBI (`Ordinary Printed Document`, cắt theo dòng) | 3 trang / 1.251 ô | 0,8769 | 6,08% | Giấy dập nổi có bóng sáng-tối |
 | DSBI (`Fundamentals of Massage`, cắt theo dòng) | 3 trang / 1.023 ô | 1,0215 | 2,93% | Giấy 2 mặt, có chấm mặt sau |
 | Angelina (`books` / `uploaded`, cắt theo dòng) | 10 trang / 1.599 ô | 0,6912 / 0,6836 | 12,53% / 13,70% | Ảnh chụp giấy dập nổi thực tế |
