@@ -7,11 +7,11 @@ import sys
 
 import cv2
 import numpy as np
+import pytest
 
 from braille.cli import main as cli_main
 from braille.translation.renderer import render_braille
 from scripts.generate_samples import DEFAULT_TEXTS
-from training.adapt_cnn import load_original_splits
 
 
 def test_default_texts_cover_all_26_letters_in_both_splits():
@@ -34,6 +34,9 @@ def test_cli_recognizes_image_and_saves_debug(tmp_path, monkeypatch, capsys):
 
 
 def test_load_original_splits_supports_max_train_per_class(tmp_path):
+    pytest.importorskip("torch")
+    from training.adapt_cnn import load_original_splits
+
     labels = np.repeat(np.arange(26, dtype=np.int64), 20)
     rng = np.random.default_rng(42)
     train_idx, val_idx = [], []
